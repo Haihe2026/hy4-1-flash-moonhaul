@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moonhaul · A little tug at dusk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081729;color:#fff3ce;font:16px system-ui,sans-serif}main{max-width:1180px;margin:auto;padding:clamp(8px,3vw,32px)}svg{width:100%;height:auto;display:block;border-radius:12px;background:#29395e}
+footer,header,section{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+h1{font:italic 34px Georgia,serif;margin:0 auto 0 0}small,output,p{color:#b4ccdb;font-size:14px;line-height:1.5}button,a{padding:11px 16px;min-height:44px;border:1px solid #3b526a;border-radius:24px;background:#132a41;color:inherit;font:600 14px system-ui;text-decoration:none;cursor:pointer}button:hover,a:hover{border-color:#ffdc94}#go{background:#ffce79;color:#131a2f;min-width:85px}input{flex:1;min-width:70px;accent-color:#ffce79;margin:0;height:44px;cursor:pointer}output{font-variant-numeric:tabular-nums}button:focus-visible,a:focus-visible{outline:3px solid #fff}#links{margin-left:auto}p{margin:0}footer{border-top:1px solid #284155;padding-top:14px} 
+@media(max-width:620px){section,footer{gap:6px}button,a{font-size:13px;padding:10px 12px}#links{margin:0}small{display:none}h1{font-size:28px}}
+</style>
+<main><svg id="art" viewBox="0 0 1280 720" width="1280" height="720" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A scarlet harbor tug releases a golden crescent into a starry evening."></svg>
+<header><h1>Moonhaul</h1><small>One crossing · A hand-drawn SVG short</small></header>
+<section><button id="go">Play</button><input id="time" type="range" min="0" max="191" step="1" value="0" aria-label="Animation frame"><output id="stamp">0.00 s</output></section>
+<section><button id="tow">Tow</button><button id="cast">Cast off</button><button id="rise">Moonrise</button></section>
+<p>Drag the timeline to follow the towline. Save a frame as a picture or take the vector layers apart.</p>
+<footer><button id="png">Save PNG</button><button id="vector">Save SVG</button><a id="links" href="https://teruns.com/before-after-studio?utm_source=github&utm_medium=moonhaul&utm_campaign=before-after-studio&utm_content=before-after-studio" target="_blank" rel="noopener">Compare two frames ↗</a></footer>
+<p id="status" role="status">Offline animation · 1920 × 1080 PNG · Silent</p></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), art=$('art'), sin=Math.sin,cos=Math.cos,tau=2*Math.PI;
+let seed=8057;
+const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296), R=(a,b)=>a+rnd()*(b-a),pick=a=>a[Math.floor(rnd()*a.length)];
+const N=n=>Math.round(100*n)/100, rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+const rect=(x,y,w,h,c,r=0)=>'<rect x="'+N(x)+'" y="'+N(y)+'" width="'+N(w)+'" height="'+N(h)+'" rx="'+r+'" fill="'+c+'"/>',
+dot=(x,y,r,c)=>'<circle cx="'+N(x)+'" cy="'+N(y)+'" r="'+N(r)+'" fill="'+c+'"/>',
+path=(d,c,s='none',w=1)=>'<path d="'+d+'" fill="'+c+'" stroke="'+s+'" stroke-width="'+w+'"/>',
+line=(d,s,w=1)=>path(d,'none',s,w),
+group=(id,b)=>'<g id="'+id+'">'+b+'</g>', at=(x,y,b)=>'<g transform="translate('+N(x)+' '+N(y)+')">'+b+'</g>',
+wash=(x,y,rx,ry,c='halo')=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="url(#'+c+')"/>',
+grad=(id,colors,rad=false)=>{let t=rad?'radialGradient':'linearGradient';return '<'+t+' id="'+id+'" '+(rad||id==='beam'?'':'x2="0" y2="1"')+'>'+colors.map((c,i)=>'<stop offset="'+(i/(colors.length-1))+'" stop-color="'+c.split('/')[0]+'" stop-opacity="'+(c.split('/')[1]||1)+'"/>').join('')+'</'+t+'>'};
+const ivory='#fff3b2',ink='#11213a',gold='#ffc467',cold='#68b8bd';
+const defs='<defs>'+grad('sky',['#111b43','#34346b','#87547f','#eb8476','#ffd590'])+grad('night',['#071632','#142957','#425190','#b36b86','#ffad72'])+grad('sea',['#4e8297','#25607a','#124260','#0c2746','#081b35'])+grad('halo',['#ffe9a5/.96','#ffbf57/.54','#ffa54d/.13','#ffa54d/0'],true)+grad('skyfire',['#ffde93/.9','#ffaf7e/.52','#ff7f72/0'],true)+grad('luna',['#fff8d7','#ffed91','#ffb34b'])+grad('hull',['#ff8651','#de4230','#8c2440'])+grad('stack',['#f3864a','#bc2736'])+grad('beam',['#fff8bc/0','#ffcf69/.56'])+
+'<clipPath id="water"><rect y="409" width="1280" height="311"/></clipPath><clipPath id="mirror">'+rep(21,i=>rect(-280,i*7,590,i<8?5:3,'white',1))+'</clipPath>'+
+'<pattern id="paper" width="143" height="107" patternUnits="userSpaceOnUse">'+rep(405,()=>rect(R(0,143),R(0,107),R(.3,1.9),R(.3,1.2),rnd()<.5?'#fff':'#000'))+'</pattern>'+
+'<path id="spark" d="M0 -12 Q1 -1 8 0 Q1 1 0 12 Q-1 1 -8 0 Q-1 -1 0 -12" fill="#fffbd2"/></defs>';
+const glint=(x,y,s)=>'<use href="#spark" transform="translate('+N(x)+' '+N(y)+') scale('+N(s)+')"/>';
+const stars=rep(4,i=>group('stars'+i,rep(42,()=>{let x=R(0,1280),y=R(4,310);return rnd()<.1?glint(x,y,R(.21,.67)):dot(x,y,R(.5,1.6),pick(['#edb599','#fff8cb','#afd9ff']))})));
+const clouds=rep(17,i=>{let x=R(-180,1250),y=R(80,323),a=R(52,272),b=R(4,16);return at(x,y,'<g opacity=".33" transform="scale('+N(a/200)+' '+N(b/20)+')">'+path('M-35 3 Q20 0 31 -5 Q37 -14 57 -10 Q79 -32 93 -21 Q110 -23 123 -9 Q140 -11 148 -4 L237 0 L135 4 L49 7Z','#bd6990')+line('M-20 4 L135 4 L174 2 M12 12 h62 M-42 10 h30','#ffbe94',2)+'</g>')});
+function ridge(y,h,c){
+ let d='M-200 442';for(let i=-5;i<49;i++){let x=i*34;d+='L'+x+' '+N(y+h*(.47*sin(i*.54)+.31*cos(i*.83)+R(-.35,.35)))}return path(d+'V446H-200Z',c)
+}
+function village(){
+ let b='',lit='';
+ for(let i=0;i<74;i++){
+  let x=i*22-55,y=407-R(10,26)-Math.pow(Math.cos((x+115)/205),6)*R(5,62),w=R(17,38),h=427-y;
+  b+=at(x,y,rect(0,0,w,h,pick(['#253052','#344066','#313257','#4b3c62']))+path('M-3 1 L5 -9 L'+N(w*.76)+' -12 L'+N(w+2)+' 0Z','#222747')+rect(5,-13,3,9,'#333058'));
+  for(let a=0;a<2;a++)for(let j=0;j<3&&y+j*11<400;j++){
+   let x0=x+5+9*a,y0=y+5+11*j,w0=rect(x0,y0,4,5,pick([gold,'#ff9259',ivory]),.4);
+   if(rnd()<.27)b+=w0;else if(rnd()<.7)lit+=w0;
+  }
+ }
+ return b+group('lit',lit)
+}
+function beacon(){
+ let b=path('M-127 1 Q-73 -49 -45 -36 L-28 -48 L56 -44 L104 -22 L173 4Z',ink)+
+ path('M-24 -39 L-13 -142 L13 -142 L24 -39Z','#f8cca5')+path('M-17 -108 L17 -108 L20 -82 L-20 -82Z','#e36649')+path('M3 -142 L13 -142 L24 -39 L7 -39Z','#84506b')+
+ rect(-6,-60,9,21,ink,3)+rect(-5,-125,6,9,ink,2)+rect(-5,-97,6,9,ink,2)+
+ rect(-22,-144,44,7,ink)+rect(-13,-168,26,24,ink)+rect(-10,-165,20,19,ivory)+path('M-20 -167L0 -183L20 -167Z','#802f48')+line('M0 -191v19 M-21 -145v-8h42v8 M0 -165v21',ink,2)+
+ group('beam',path('M-4 -160L-364 -225L-357 -151L-4 -155Z','url(#beam)'))+wash(0,-156,60,60)+dot(0,-156,6,'#fffde1');
+ return at(1200,408,b+rep(15,()=>{let x=R(40,167),y=-R(4,74);return path('M'+x+' '+y+'l-12 66h24Z',ink)}))
+}
+const back=rect(0,0,1280,424,'url(#sky)')+group('dusk',rect(0,0,1280,424,'url(#night)'))+wash(530,390,700,180,'skyfire')+stars+group('wind',clouds)+rep(3,i=>group('gull'+i,'<path id="wing'+i+'" stroke="#ffdfb5" stroke-width="2.6" stroke-linecap="round" fill="none"/>'))+group('hills',ridge(306,71,'#774e78')+ridge(348,60,'#524773')+ridge(371,35,'#343c63'))+group('port',village()+beacon()+rect(-90,404,1600,12,ink));
+const ocean=rect(0,409,1280,311,'url(#sea)')+wash(509,410,650,42,'skyfire')+rep(8,i=>group('ripples'+i,rep(64,()=>{let y=R(409,712),x=R(-100,1380),l=R(5,46)*(1+(y-409)/180);return at(x,y,path('M0 0l'+N(.42*l)+' '+N(-R(.5,3.8))+' L'+N(l)+' 0Z',pick(['#16859b','#0b233f','#6ca5b1','#182644'])))})))+
+ group('villageLights',rep(52,()=>{let x=R(-10,1420);return at(x,414,rep(6,i=>rect(R(-7,7),i*5,R(1,16),R(.8,2),i<3?gold:'#f28256',1)))}));
+const moon=wash(0,0,221,221)+wash(-28,26,155,155)+
+ path('M-12 -109 A110 110 0 1 0 105 32 A96 96 0 1 1 -12 -109Z','url(#luna)','#ffea95',3)+
+ line('M-22 -102 A105 105 0 0 0 -78 69','#fffdeb',4)+
+ line('M-69 77 Q-12 127 70 78','#ffe189',3)+dot(-77,18,9,'#fbc461')+dot(-67,34,4,'#f8b953')+dot(-82,-16,5,'#f7d076')+dot(-19,86,5,'#efac46')+glint(-63,-51,.9)+glint(53,70,.6);
+
+// All local boat coordinates use the middle of its waterline as origin.
+const boat=line('M-133 -62 L-78 -161 L34 -215 L167 -87 M34 -215 L102 -93 M-78 -161 L-40 -105','#242039',2)+
+ line('M34 -120V-219 M-1 -173H64 M-67 -69V-179 M82 -128V-163',ink,5)+line('M34 -205V-218 M-1 -174H64',gold,2)+dot(34,-218,4,ivory)+wash(34,-218,14,14)+
+ group('flag',path('M34 -211L-7 -215L-17 -202L-4 -192L34 -196Z','#ff7348')+line('M8 -213v18',ivory,6))+
+ path('M-106 -64L-111 -157H-74L-70 -64Z','url(#stack)',ink,4)+rect(-115,-166,45,13,ink,4)+rect(-112,-151,40,7,gold)+rect(-109,-129,36,15,'#ffe0aa')+path('M-88 -152L-74 -153L-71 -80L-84 -83Z','#903445')+
+ path('M-114 -56 L-108 -93 L-32 -97 L-30 -65Z','#d89c6c',ink,3)+rect(-113,-98,91,7,ink,2)+
+ path('M-46 -64 L-42 -137 L82 -141 L95 -66Z','#ffe2ae',ink,4)+path('M-44 -70L-41 -136H-11V-66Z','#b66c59')+
+ rect(-55,-144,149,10,ink,3)+rect(-54,-146,148,4,gold,1)+rect(-32,-155,42,10,'#ef7141',4)+rect(54,-159,20,13,ink,4)+
+ rep(4,i=>at(-35+i*29,-131,rect(0,0,23,26,ink,3)+rect(3,3,17,18,i>0?'#ffbc45':'#bc6949',2)+path('M3 3 H19 L4 19Z',ivory)))+
+ line('M-42 -100H86','#d36139',4)+rect(53,-94,23,33,'#854748',3)+rect(57,-90,14,14,gold,2)+
+ rep(3,i=>at(-28+i*27,-82,dot(0,0,9,ink)+dot(0,0,6,gold)+dot(-1,-1,4,ivory)))+
+ dot(-65,-88,18,'#ab4635')+dot(-65,-88,15,ivory)+dot(-65,-88,9,ink)+line('M-65 -103v6M-65 -79v6M-80 -88h6M-56 -88h6','#fa5841',6)+
+ line('M-154 -56V-87H-117V-56 M95 -68V-93L167 -106V-78 M120 -96v28 M147 -102v27',ink,3)+
+ rect(-173,-71,24,7,ink,3)+rect(-167,-68,12,17,ink)+
+ path('M-180 -64Q9 -48 192 -94Q186 -31 147 -3Q0 14 -137 1Q-165 -14 -180 -64Z','url(#hull)',ink,5)+
+ path('M-176 -47Q-6 -24 187 -74L182 -60Q29 -14 -170 -36Z','#ffcb78')+
+ path('M-162 -23Q18 -1 169 -32L145 -1Q2 12 -138 0Z','#632238')+
+ line('M-178 -64Q9 -48 192 -94',ink,12)+line('M-177 -69Q9 -53 192 -99','#ffc377',3)+
+ rep(4,i=>at(-125+i*72,-38-i*i*1.35,line('M0 0L0 -24',ink,4)+dot(0,0,19,'#15213a')+dot(0,0,10,'#6b3445')+dot(0,0,7,'#a03939')+line('M-14 -3A14 14 0 0 1 8 -12','#55718a',3)))+
+ path('M142 -73l24 -5 -2 12 -24 5Z',ivory)+dot(176,-95,6,ivory)+wash(176,-95,31,31)+wash(45,-122,57,51)+wash(-8,-123,45,42);
+const lightTrail=rep(5,i=>group('glow'+i,rep(19,j=>{let y=j*13+R(0,14);return rect(R(-48-j*3,23+j*2),y,R(7,56),R(.7,3.2),pick([gold,'#fff7bd','#ef7e58']),2)})));
+const tugMirror='<g clip-path="url(#mirror)"><use href="#vessel" transform="scale(1 -.82)"/></g>';
+const puffs=rep(11,i=>group('fog'+i,dot(0,0,14,'#ffb79a')+dot(-10,0,11,'#ffcba8')+dot(4,-7,10,'#ffdbab')));
+const spray=rep(22,i=>group('drop'+i,dot(0,0,R(.9,3.2),ivory)));
+const spray2=rep(18,i=>group('foam'+i,dot(0,0,R(1,3.6),'#cff3e7')));
+const bowWave=path('M-292 5 Q-245 -4 -209 -3 Q-193 -12 -170 -9 Q-167 -19 -151 -14 Q-144 -16 -136 -3 Q-51 5 88 -5 Q144 -4 157 -19 Q169 -31 175 -20 Q186 -28 197 -22 Q184 -19 183 -11 L226 -6 Q187 -8 158 2 Q127 11 19 9 Q-163 2 -223 6Z','#76bec6')+
+ line('M-279 3Q-235 -4 -208 -2Q-171 -16 -143 -4 M-155 -4Q-63 9 47 1 M96 0Q145 1 163 -20 Q182 -24 191 -19 M-117 17h67M-57 22h15M110 10h47','#ffe7b9',3);
+const waterline=group('wake',rep(16,i=>line('M'+(-412+i*11)+' '+N(R(0,18))+'q125 -6 '+N(R(140,265))+' 0',i%3?'#4ba7b5':'#f6d996',R(.6,2.2))));
+const floats=group('marker',path('M-33 -8L-16 -20H16L33 -8L25 5H-25Z','#d74733',ink,4)+rect(-9,-61,18,41,'#b54338',2)+rect(-10,-50,20,10,ivory)+rect(-12,-66,24,8,ink,3)+rect(-6,-80,12,15,gold,3)+rect(-9,-83,18,5,ink,2)+wash(0,-73,36,36)+dot(0,-73,5,ivory)+line('M-58 7Q-24 1 12 8L48 4','#9bdece',3)+line('M-16 17h39M-11 28h13M7 44h12M-6 58h12','#ff9156',4));
+art.innerHTML=defs+back+ocean+group('trail',lightTrail)+group('reflection',tugMirror)+group('waterRings',rep(4,i=>'<ellipse id="ring'+i+'" fill="none" stroke="#ffde93" stroke-width="2"/>'))+group('mist',puffs)+group('release',rep(9,j=>glint(56*cos(j*tau/9),44*sin(j*tau/9),.56)))+group('moon',moon)+spray+
+ '<path id="towline" stroke="#462938" stroke-width="6" fill="none"/><path id="braid" stroke="#ffd58b" stroke-dasharray="7 5" stroke-width="3" fill="none"/>'+
+ group('ropeEnd',dot(0,0,8,ink)+dot(0,0,5,gold))+group('tug',group('vessel',boat))+waterline+group('breaker',bowWave)+spray2+floats+rect(0,0,1280,720,'url(#paper)') ;
+art.lastElementChild.setAttribute('opacity','.09');
+const attr=(id,k,v)=>$(id).setAttribute(k,v), tr=(id,x,y,angle=0,scale=1)=>attr(id,'transform','translate('+N(x)+' '+N(y)+') rotate('+N(angle)+') scale('+N(scale)+')'),op=(id,a)=>attr(id,'opacity',N(Math.max(0,Math.min(1,a))));
+const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>(x=clamp(x),x*x*(3-2*x)),wrap=x=>x-Math.floor(x);
+function draw(i){
+ const t=i/24, lift=ease((t-3.04)/3.65), pull=ease((t-3)/1.45),moonX=243+41*Math.min(t,3)+69*ease((t-3)/3.2),moonY=383+5*sin(3.1*t)-228*lift,
+ x=673+41*t-2.85*Math.max(0,t-3)**2,y=503+4*sin(3.1*t+.85), roll=-1+1.25*sin(2.4*t),mx=moonX,my=moonY;
+ op('dusk',.16+.84*lift);op('lit',ease((t-4.25)/1.72));tr('hills',-7*t,0);tr('port',-14*t,0);tr('wind',-5*t,0);
+ for(let j=0;j<3;j++){
+  tr('gull'+j,1025-46*t+[0,44,66][j],105+19*j+14*sin(1.6*t+j),-8+j*4,1-j*.17);
+  let b=N(-6+7*sin(6*t+j*2));attr('wing'+j,'d','M-16 '+b+' Q-6 -6 0 0 Q5 -7 16 '+b)
+ }
+ op('beam',.45+.38*sin(t*2));
+ for(let j=0;j<4;j++)op('stars'+j,.67+.3*sin(t*2.5+3*j));
+ for(let j=0;j<8;j++){tr('ripples'+j,23*sin(j+1.4*t)-4*t,1.8*cos(2*t+j));op('ripples'+j,.52+.25*sin(j*2+3*t))}
+ op('villageLights',.28+.39*lift);tr('villageLights',-14*t,0);
+ let burst=clamp((t-3)/.72);tr('release',421,465,25*burst,.12+burst*1.18);op('release',sin(Math.PI*burst));tr('moon',mx,my);tr('trail',mx,490-65*lift);op('trail',.84+.13*lift);
+ for(let j=0;j<5;j++){op('glow'+j,.66+.3*sin(5*t+j));tr('glow'+j,15*sin(3*t+j),4*cos(4*t+j))}
+ for(let j=0;j<4;j++){
+  let k=wrap(t*.79+j*.25),z='ring'+j;
+  for(let [key,val] of Object.entries({cx:mx-k*66,cy:493+29*k,rx:42+118*k,ry:6+14*k}))attr(z,key,N(val));
+  op(z,(1-k)*(1-ease((t-3.1)/2.4)))
+ }
+ tr('tug',x,y);tr('vessel',0,0,roll);attr('flag','transform','rotate('+N(5*sin(t*9))+' 34 -211)');
+ tr('reflection',x,y+5);op('reflection',.53);
+ // Compute the tow hook in world space, including the hull's roll.
+ let a=roll*Math.PI/180,hx=x-162*cos(a)+65*sin(a),hy=y-162*sin(a)-65*cos(a);
+ let ex=mx+55+(hx-mx-55)*pull,ey=(my+82)*(1-pull)+hy*pull+34*sin(pull*Math.PI);
+ let rope='M'+N(ex)+' '+N(ey)+' Q'+N((ex+hx)/2)+' '+N((ey+hy)/2+(1-pull)*(17+4*sin(3*t)+53*sin(Math.PI*pull)))+' '+N(hx)+' '+N(hy);
+ for(let id of ['towline','braid'])attr(id,'d',rope);
+ tr('ropeEnd',ex,ey);op('ropeEnd',1-pull);
+ for(let j=0;j<11;j++){
+  let u=wrap(t*.37+j/11);
+  tr('fog'+j,x-98-u*231,y-172-74*Math.sqrt(u)-16*u*sin(7*u+t),-u*60,.42+u*1.38);
+  op('fog'+j,.63*(1-u)**1.6)
+ }
+ for(let j=0;j<22;j++){
+  let u=clamp((t-3.19-j*.109)/1.36);
+  let yy=my+90+u*u*245;
+  tr('drop'+j,mx-40+54*sin(29*j)-u*35,yy);op('drop'+j,yy>500?0:sin(u*Math.PI))
+ }
+ tr('wake',x,y+3);op('wake',.57);tr('breaker',x,y,roll/2);
+ for(let j=0;j<18;j++){
+  let u=wrap(t*1.8+j/18);
+  tr('foam'+j,x+(j%2?166:-152)-u*(j%2?39:97),y-12-4*u*(1-u)*(9+20*wrap(j*.39)));op('foam'+j,sin(u*Math.PI))
+ }
+ tr('marker',145-42*t,624+6*sin(t*3.1),6*sin(2.9*t),1.25);
+ $('time').value=i;$('stamp').value=t.toFixed(2)+' s'
+}
+let frame=0,active=false,epoch=0,raf;
+function seek(i){frame=i;draw(i)}
+function stop(){active=false;cancelAnimationFrame(raf);$('go').textContent=frame===191?'Replay':'Play'}
+function tick(now){
+ const i=Math.max(0,Math.min(191,Math.floor((now-epoch)*.024)));
+ if(frame!==i)seek(i);if(i===191)stop();else raf=requestAnimationFrame(tick)
+}
+function play(){if(active)return stop();if(frame===191)seek(0);active=true;epoch=performance.now()-frame*1000/24;$('go').textContent='Pause';raf=requestAnimationFrame(tick)}
+$('go').onclick=play;
+$('time').oninput=e=>{seek(+e.target.value);stop()};
+for(let [key,i] of [['tow',0],['cast',72],['rise',174]])$(key).onclick=()=>{seek(i);stop()};
+function vector(){return new Blob([new XMLSerializer().serializeToString(art)],{type:'image/svg+xml;charset=utf-8'})}
+async function render(){
+ const uri=URL.createObjectURL(vector()),img=new Image();img.src=uri;
+ try{await img.decode();let canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;canvas.getContext('2d').drawImage(img,0,0,1920,1080);return canvas}finally{URL.revokeObjectURL(uri)}
+}
+async function save(ext){
+ stop();const n=frame;
+ try{
+ const file=ext==='svg'?vector():await new Promise(async(resolve,reject)=>{try{(await render()).toBlob(resolve)}catch(e){reject(e)}});
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='Moonhaul-'+String(n).padStart(3,'0')+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ $('status').textContent='Frame '+n+' · '+ext.toUpperCase()+' ready';
+ }catch(e){$('status').textContent='Export unavailable. Try the other format.'}
+}
+$('png').onclick=()=>save('png');$('vector').onclick=()=>save('svg');
+seek(0);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)play()
+</script></html>
